@@ -96,7 +96,7 @@ function section(day) {
   const list = openTasks(day).filter(visible);
   const collapsed = !!state.collapsed[k];
   const t0 = today();
-  const sub = !day ? 'ohne Tag' : day === t0 || day === addDays(t0, 1) ? dateWithDay(day) : dateShort(day);
+  const sub = !day ? '' : day === t0 || day === addDays(t0, 1) ? dateWithDay(day) : dateShort(day);
   return `<section class="day${collapsed ? ' collapsed' : ''}${list.length ? '' : ' empty'}${day === t0 ? ' today' : ''}" data-day="${day ?? ''}">
     <div class="day-head" data-act="toggleDay" data-key="${k}">
       <span class="chev">${I.chev}</span><h2>${dayTitle(day)}</h2><span class="sub">${sub}</span>
