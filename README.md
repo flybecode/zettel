@@ -6,12 +6,12 @@ Private Aufgaben-Übersicht im Stil von iOS-Notizen, als Web-App (PWA) fürs iPh
 
 - **Aufgaben nach Tagen**: Heute, Morgen, die nächsten Tage, spätere Tage mit Aufgaben und „Irgendwann“. Jeder Tag lässt sich einklappen. Leere Tage zeigen nur ihre Überschrift mit „+“.
 - **Tippen wie in Notizen**: Return teilt die Zeile und legt die nächste Aufgabe an. Eine leere Zeile mit Return beendet die Eingabe. Backspace in einer leeren Zeile löscht sie.
-- **Ziehen**: Lange drücken und ziehen ändert die Reihenfolge oder den Tag, auch auf eine eingeklappte Tagesüberschrift. Lange drücken und loslassen öffnet die Details.
-- **Wischen**: Nach rechts schiebt die Aufgabe um einen Tag (Irgendwann → Heute), nach links löscht sie. Beides lässt sich rückgängig machen.
+- **Ziehen**: Lange drücken und ziehen ändert die Reihenfolge oder den Tag, auch auf eine eingeklappte Tagesüberschrift.
+- **Wischen**: Nach rechts schiebt die Aufgabe um einen Tag (Irgendwann → Heute). Kurz nach links zeigt die Knöpfe „Details“ und „Löschen“, weit nach links löscht direkt. Verschieben und Löschen lassen sich rückgängig machen.
 - **Erledigt**: Abgehakte Aufgaben landen im Bereich „Erledigt“. Ein Tipp auf den Kreis holt sie an ihren alten Platz zurück. Nach dem Abhaken bietet ein Hinweis zusätzlich „Rückgängig“ an.
 - **Übertrag**: Offene Aufgaben vergangener Tage rutschen oben nach „Heute“, mit dem Hinweis „von gestern“. Ein Tipp darauf blendet den Hinweis aus.
 - **Notizen zu Aufgaben**: Sie lassen sich aufklappen und direkt bearbeiten, Links sind antippbar.
-- **Bereiche**: sechs Farben mit eigenen Namen (Einstellungen), dazu ein Filter oben. Ist ein Filter aktiv, bekommen neue Aufgaben seine Farbe.
+- **Bereiche**: unter Einstellungen frei anlegen, umbenennen, umfärben (12 Farben), sortieren und löschen. Oben in der Liste dienen sie als Filter. Ist ein Filter aktiv, bekommen neue Aufgaben seinen Bereich.
 - **Wiederholen**: täglich, werktags, wöchentlich oder monatlich. Beim Abhaken entsteht die nächste Aufgabe.
 - **Suche** in Aufgaben und Notizen.
 - **Notizen**: freie Notizen wie in iOS. Die erste Zeile ist der Titel. Notizen lassen sich anheften und per Wischen löschen.

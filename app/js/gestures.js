@@ -2,6 +2,7 @@
 //  - lange drücken und ziehen (nur mit data-drag): Reihenfolge und Tag ändern
 //  - lange drücken und loslassen: handlers.longTap
 //  - waagerecht wischen (data-swipe="both" | "left"): handlers.swipe
+//  - Zeilen mit .swipe-actions: kurz nach links wischen lässt die Knöpfe offen stehen
 // Die Module tragen ihre Handler pro data-kind in `handlers` ein.
 
 import { isEditing } from './util.js';
@@ -15,13 +16,52 @@ let lastTouch = 0;
 let suppressUntil = 0;
 
 const swipeLimit = (row) => Math.min(140, row.offsetWidth * 0.35);
+// Zeilen mit .swipe-actions bleiben beim kurzen Wischen offen; erst weites Wischen löst direkt aus.
+const actionsOf = (row) => row.querySelector('.swipe-actions');
+const actionsWidth = (row) => Number(actionsOf(row)?.dataset.w || 0);
+const fullLimit = (row) => (actionsOf(row) ? Math.max(row.offsetWidth * 0.62, actionsWidth(row) + 70) : swipeLimit(row));
+let openRow = null;
+
+function resetRow(row, animate = true) {
+  const inner = row.querySelector('.swipe-inner');
+  const acts = actionsOf(row);
+  const clear = () => {
+    inner.style.transition = '';
+    row.classList.remove('swiping', 'sw-left', 'sw-right', 'sw-armed', 'open');
+    if (acts) acts.style.width = '';
+  };
+  inner.style.transition = animate ? 'transform .2s ease' : '';
+  inner.style.transform = '';
+  if (acts) {
+    acts.style.transition = animate ? 'width .2s ease' : '';
+    acts.style.width = '0px';
+  }
+  animate ? setTimeout(clear, 200) : clear();
+}
+
+export function closeOpenRow() {
+  if (!openRow) return;
+  const row = openRow;
+  openRow = null;
+  if (document.body.contains(row)) resetRow(row);
+}
 
 function down(x, y, target, touch) {
   cancel();
   const row = target.closest('[data-kind]');
+  if (openRow) {
+    if (!document.body.contains(openRow)) openRow = null;
+    else if (target.closest('.swipe-actions')) return; // Knopf darf normal angetippt werden
+    else if (row !== openRow) {
+      // Wie in iOS: Tippen woanders schließt nur die offene Zeile.
+      closeOpenRow();
+      suppressUntil = Date.now() + 350;
+      return;
+    }
+  }
   if (!row || isEditing(target) || document.body.classList.contains('searching')) return;
-  p = { row, kind: row.dataset.kind, x0: x, y0: y, x, y, touch, mode: null };
-  p.timer = setTimeout(() => (row.hasAttribute('data-drag') ? startDrag() : longTapOnly()), LONG);
+  p = { row, kind: row.dataset.kind, x0: x, y0: y, x, y, touch, mode: null, base: row === openRow ? -actionsWidth(row) : 0 };
+  if (row !== openRow) p.timer = setTimeout(() => (row.hasAttribute('data-drag') ? startDrag() : longTapOnly()), LONG);
 }
 
 function longTapOnly() {
@@ -48,13 +88,19 @@ function move(x, y) {
     }
   }
   if (p.mode === 'swipe') {
-    let ox = dx;
-    if (p.row.dataset.swipe === 'left' && ox > 0) ox = 0;
+    let ox = p.base + dx;
+    if ((p.row.dataset.swipe === 'left' || p.base) && ox > 0) ox = 0;
     p.ox = ox;
+    p.inner.style.transition = '';
     p.inner.style.transform = `translateX(${ox}px)`;
+    const acts = actionsOf(p.row);
+    if (acts) {
+      acts.style.transition = '';
+      acts.style.width = `${Math.max(0, -ox)}px`;
+    }
     p.row.classList.toggle('sw-right', ox > 0);
     p.row.classList.toggle('sw-left', ox < 0);
-    p.row.classList.toggle('sw-armed', Math.abs(ox) > swipeLimit(p.row));
+    p.row.classList.toggle('sw-armed', ox > 0 ? ox > swipeLimit(p.row) : -ox > fullLimit(p.row));
     return true;
   }
   if (p.mode === 'drag') {
@@ -73,7 +119,11 @@ function up() {
   p = null;
   if (cur.mode === 'swipe') endSwipe(cur);
   else if (cur.mode === 'drag') endDrag(cur);
-  else if (cur.mode === 'held') {
+  else if (cur.row === openRow) {
+    // Tippen auf die offene Zeile schließt sie wieder.
+    suppressUntil = Date.now() + 350;
+    closeOpenRow();
+  } else if (cur.mode === 'held') {
     suppressUntil = Date.now() + 400;
     handlers.longTap[cur.kind]?.(cur.row.dataset.id);
   }
@@ -92,17 +142,28 @@ function endSwipe(cur) {
   suppressUntil = Date.now() + 400;
   const { row, inner } = cur;
   const ox = cur.ox || 0;
+  const acts = actionsOf(row);
+  const W = actionsWidth(row);
   inner.style.transition = 'transform .2s ease';
-  if (Math.abs(ox) > swipeLimit(row)) {
+  if (acts) acts.style.transition = 'width .2s ease';
+  if (ox > 0 ? ox > swipeLimit(row) : -ox > fullLimit(row)) {
+    // Ganz durchgewischt: Aktion sofort ausführen.
+    if (openRow === row) openRow = null;
     const dir = ox > 0 ? 'right' : 'left';
     inner.style.transform = `translateX(${ox > 0 ? '' : '-'}100%)`;
+    if (acts) acts.style.width = '100%';
     setTimeout(() => handlers.swipe[cur.kind]?.(row.dataset.id, dir), 180);
+  } else if (acts && -ox > W / 2) {
+    // Halb gewischt: Knöpfe stehen lassen.
+    if (openRow && openRow !== row) closeOpenRow();
+    openRow = row;
+    row.classList.add('open');
+    row.classList.remove('sw-armed');
+    inner.style.transform = `translateX(${-W}px)`;
+    acts.style.width = `${W}px`;
   } else {
-    inner.style.transform = '';
-    setTimeout(() => {
-      inner.style.transition = '';
-      row.classList.remove('swiping', 'sw-left', 'sw-right', 'sw-armed');
-    }, 200);
+    if (openRow === row) openRow = null;
+    resetRow(row);
   }
 }
 

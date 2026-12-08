@@ -1,8 +1,8 @@
 // Startübersicht („Ordner“) und Einstellungen (Bereiche, Sicherung).
 
-import { defineRoute, defineActions, update, toast } from './core.js';
-import { state, save, COLORS, replaceAll } from './store.js';
-import { esc, today } from './util.js';
+import { defineRoute, defineActions, update, toast, openSheet, closeSheet } from './core.js';
+import { state, PALETTE, cat, addCat, removeCat, replaceAll } from './store.js';
+import { $, $$, esc, today } from './util.js';
 import { I } from './icons.js';
 
 function ordner() {
@@ -27,9 +27,10 @@ function einstellungen() {
     <h1 class="large">Einstellungen</h1>
     <h3 class="group-title">Bereiche</h3>
     <div class="card list">
-      ${COLORS.map((c) => `<label class="cell"><i class="dot" style="--c:${c.hex}"></i><input value="${esc(state.areas[c.id])}" placeholder="Ohne Namen" data-change="areaName" data-c="${c.id}" enterkeyhint="done"></label>`).join('')}
+      ${state.cats.map((c) => `<button class="cell" data-act="editCat" data-id="${c.id}"><i class="dot" style="--c:${c.hex}"></i><span class="lbl">${esc(c.name)}</span><span class="val">${state.tasks.filter((t) => !t.done && t.color === c.id).length || ''}</span>${I.chev}</button>`).join('')}
+      <button class="cell link" data-act="editCat" data-id=""><span class="ic">${I.plus}</span><span class="lbl">Neuer Bereich</span></button>
     </div>
-    <p class="group-foot">Bereiche ohne Namen erscheinen nicht im Filter, die Farbe kannst du trotzdem vergeben.</p>
+    <p class="group-foot">Bereiche färben den Kreis einer Aufgabe und erscheinen oben in der Aufgabenliste als Filter.</p>
     <h3 class="group-title">Daten</h3>
     <div class="card list">
       <button class="cell link" data-act="exportData">Sicherung exportieren</button>
@@ -39,14 +40,70 @@ function einstellungen() {
     <p class="group-foot">Alles liegt nur auf diesem iPhone. Exportiere ab und zu eine Sicherung, z. B. in die Dateien-App.</p>`;
 }
 
+// Bearbeitungsblatt für einen Bereich. Änderungen gelten erst mit „Fertig“.
+let draft = null;
+
+function catSheet() {
+  const i = state.cats.findIndex((c) => c.id === draft.id);
+  return `
+    <div class="grabber"></div>
+    <div class="sheet-head"><button class="link plain" data-act="closeSheet">Abbrechen</button><b>${draft.id ? 'Bereich' : 'Neuer Bereich'}</b><button class="link" data-act="catSave">Fertig</button></div>
+    <div class="group cat-row">
+      <i class="cat-preview" style="--c:${draft.hex}"></i>
+      <input class="cat-name" value="${esc(draft.name)}" placeholder="Name, z. B. Sport" data-input="catName" enterkeyhint="done" maxlength="30">
+    </div>
+    <h3>Farbe</h3>
+    <div class="palette">
+      ${PALETTE.map((h) => `<button class="pal${h === draft.hex ? ' on' : ''}" data-act="catColor" data-hex="${h}" style="--c:${h}" aria-label="Farbe"></button>`).join('')}
+    </div>
+    ${draft.id ? `
+      <h3>Reihenfolge</h3>
+      <div class="seg">
+        <button data-act="catMove" data-d="-1"${i === 0 ? ' disabled' : ''}>Nach oben</button>
+        <button data-act="catMove" data-d="1"${i === state.cats.length - 1 ? ' disabled' : ''}>Nach unten</button>
+      </div>
+      <button class="danger" data-act="catDelete">Bereich löschen</button>` : ''}`;
+}
+
 defineRoute(/^#\/ordner$/, ordner);
 defineRoute(/^#\/einstellungen$/, einstellungen);
 
 defineActions({
-  areaName(el) {
-    state.areas[el.dataset.c] = el.value.trim();
-    if (!state.areas[el.dataset.c] && state.filter === el.dataset.c) state.filter = null;
-    save();
+  editCat(el) {
+    const c = el.dataset.id && cat(el.dataset.id);
+    draft = c ? { ...c } : { id: null, name: '', hex: PALETTE.find((h) => !state.cats.some((x) => x.hex === h)) || PALETTE[0] };
+    openSheet(catSheet);
+    if (!c) $('#sheet .cat-name').focus();
+  },
+  catName(el) {
+    draft.name = el.value;
+  },
+  catColor(el) {
+    draft.hex = el.dataset.hex;
+    $$('#sheet .pal').forEach((b) => b.classList.toggle('on', b === el));
+    $('#sheet .cat-preview').style.setProperty('--c', draft.hex);
+  },
+  catSave() {
+    const name = draft.name.trim();
+    if (!name) return toast('Gib dem Bereich einen Namen');
+    if (draft.id) Object.assign(cat(draft.id), { name, hex: draft.hex });
+    else addCat(name, draft.hex);
+    closeSheet();
+    update();
+  },
+  catDelete() {
+    const n = state.tasks.filter((t) => t.color === draft.id).length;
+    if (!confirm(`Bereich „${cat(draft.id).name}“ löschen?${n ? ` ${n} Aufgaben verlieren ihre Farbe, bleiben aber erhalten.` : ''}`)) return;
+    removeCat(draft.id);
+    closeSheet();
+    update();
+  },
+  catMove(el) {
+    const i = state.cats.findIndex((c) => c.id === draft.id);
+    const j = i + Number(el.dataset.d);
+    if (j < 0 || j >= state.cats.length) return;
+    [state.cats[i], state.cats[j]] = [state.cats[j], state.cats[i]];
+    update();
   },
   async exportData() {
     const name = `zettel-${today()}.json`;

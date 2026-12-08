@@ -5,9 +5,16 @@ import { uid, today, addDays, parse, iso } from './util.js';
 
 const KEY = 'zettel-v1';
 
-export const COLORS = [
-  { id: 'blau', hex: '#0A84FF', name: 'Arbeit' },
-  { id: 'gruen', hex: '#30C552', name: 'Privat' },
+// Farben, aus denen Bereiche wählen können (iOS-Systemfarben).
+export const PALETTE = [
+  '#FF3B30', '#FF9500', '#FFCC00', '#34C759', '#00C7BE', '#32ADE6', '#007AFF',
+  '#5856D6', '#AF52DE', '#FF2D55', '#A2845E', '#8E8E93',
+];
+
+// Frühere feste Bereiche; nur noch für Voreinstellung und Umzug alter Daten.
+const OLD = [
+  { id: 'blau', hex: '#007AFF', name: 'Arbeit' },
+  { id: 'gruen', hex: '#34C759', name: 'Privat' },
   { id: 'orange', hex: '#FF9500', name: 'Haushalt' },
   { id: 'rot', hex: '#FF3B30', name: 'Wichtig' },
   { id: 'lila', hex: '#AF52DE', name: 'Ideen' },
@@ -29,15 +36,29 @@ const fresh = () => ({
   v: 1,
   tasks: [],
   notes: [],
-  areas: Object.fromEntries(COLORS.map((c) => [c.id, c.name])),
+  cats: OLD.filter((c) => c.name).map((c) => ({ ...c })),
   collapsed: { done: true },
   filter: null,
 });
 
+// Alte Sicherungen hatten feste Farben mit Namen in `areas`.
+function migrate(s) {
+  if (!s.cats && s.areas) {
+    s.cats = OLD.filter((c) => s.areas[c.id] || s.tasks.some((t) => t.color === c.id)).map((c) => ({
+      id: c.id,
+      hex: c.hex,
+      name: s.areas[c.id] || 'Sonstiges',
+    }));
+  }
+  if (!s.cats) s.cats = fresh().cats;
+  delete s.areas;
+  return s;
+}
+
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
-    if (s && s.v === 1) return { ...fresh(), ...s };
+    if (s && s.v === 1) return migrate({ ...fresh(), ...s, cats: s.cats });
   } catch (e) {
     console.error(e);
   }
@@ -56,7 +77,7 @@ export function save() {
 
 export function replaceAll(obj) {
   for (const k of Object.keys(state)) delete state[k];
-  Object.assign(state, fresh(), obj);
+  Object.assign(state, migrate({ ...fresh(), ...obj, cats: obj.cats }));
   save();
 }
 
@@ -72,7 +93,21 @@ export function undo() {
   return true;
 }
 
-export const color = (id) => COLORS.find((c) => c.id === id);
+export const cat = (id) => state.cats.find((c) => c.id === id);
+
+export function addCat(name, hex) {
+  const c = { id: uid(), name, hex };
+  state.cats.push(c);
+  return c;
+}
+
+export function removeCat(id) {
+  state.cats = state.cats.filter((c) => c.id !== id);
+  state.tasks.forEach((t) => {
+    if (t.color === id) t.color = null;
+  });
+  if (state.filter === id) state.filter = null;
+}
 export const task = (id) => state.tasks.find((t) => t.id === id);
 export const note = (id) => state.notes.find((n) => n.id === id);
 const byOrder = (a, b) => a.order - b.order;

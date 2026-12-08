@@ -241,6 +241,21 @@ body.searching .day.collapsed .rows { display: block; }
 .swipe-bg span { opacity: 0.6; transition: opacity 0.1s; }
 .sw-armed .swipe-bg span { opacity: 1; }
 
+/* Knöpfe hinter der Zeile (kurz nach links wischen) */
+.swipe-actions {
+  position: absolute; top: 0; right: 0; bottom: 0; width: 0;
+  display: flex; justify-content: flex-end; overflow: hidden;
+}
+.swipe-actions button {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  min-width: 75px; color: #fff; font-size: 13px; font-weight: 500;
+  transition: min-width 0.15s ease, width 0.15s ease;
+}
+.swipe-actions svg { width: 20px; height: 20px; }
+.sa-details { background: #8e8e93; width: 75px; flex: none; }
+.sa-delete { background: var(--red); flex: 1; }
+.sw-armed .sa-details { min-width: 0; width: 0; overflow: hidden; }
+
 /* Ziehen */
 .task.placeholder .swipe-inner { opacity: 0; }
 .task.placeholder { background: var(--fill); border-radius: 10px; }
@@ -337,6 +352,21 @@ body.editing .toolbar { display: none; }
   background: var(--card); color: var(--red); font-weight: 500;
 }
 @media (prefers-color-scheme: dark) { .danger { background: #2c2c2e; } }
+
+.sheet-head .link.plain { justify-self: start; font-weight: 400; }
+#sheet h3.with-link { display: flex; justify-content: space-between; }
+#sheet h3.with-link a { color: var(--accent); text-transform: none; font-size: 15px; }
+.seg button:disabled { opacity: 0.35; }
+
+/* Bereich bearbeiten */
+.cat-row { display: flex; align-items: center; gap: 12px; }
+.cat-preview { width: 26px; height: 26px; border-radius: 50%; background: var(--c); flex: none; }
+.cat-name { flex: 1; border: 0; outline: none; background: none; font-size: 17px; min-width: 0; padding: 2px 0; }
+.palette { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; background: var(--card); border-radius: 10px; padding: 14px; }
+@media (prefers-color-scheme: dark) { .palette { background: #2c2c2e; } }
+.pal { aspect-ratio: 1; border-radius: 50%; background: var(--c); max-width: 44px; justify-self: center; width: 100%; }
+.pal.on { box-shadow: 0 0 0 2.5px var(--card), 0 0 0 5px var(--c); }
+@media (prefers-color-scheme: dark) { .pal.on { box-shadow: 0 0 0 2.5px #2c2c2e, 0 0 0 5px var(--c); } }
 
 /* ---- Ordner, Einstellungen, Notizenliste ---- */
 

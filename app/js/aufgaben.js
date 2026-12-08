@@ -2,14 +2,14 @@
 
 import { defineRoute, defineActions, render, update, toast, openSheet, closeSheet, refreshSheet, rendering } from './core.js';
 import {
-  state, save, COLORS, REPEATS, color, task, openTasks, newTask, placeTask, removeTask,
+  state, save, REPEATS, cat, task, openTasks, newTask, placeTask, removeTask,
   complete, restore, snapshot, undo, nextRepeatDay,
 } from './store.js';
 import {
   $, $$, esc, linkify, firstLine, today, addDays, dayTitle, dayRef, dateWithDay, dateShort,
   offsetAtPoint, caretOffset, beginEdit, autogrow,
 } from './util.js';
-import { handlers } from './gestures.js';
+import { handlers, closeOpenRow } from './gestures.js';
 import { I } from './icons.js';
 
 const openNotes = new Set();
@@ -39,7 +39,7 @@ function laterDay(t) {
 }
 
 const checkStyle = (t) => {
-  const c = color(t.color);
+  const c = cat(t.color);
   return c ? ` style="--c:${c.hex}"` : '';
 };
 
@@ -61,7 +61,11 @@ function taskRow(t) {
   }
   if (t.repeat) meta.push(`<span class="pill">${I.repeat}${REPEATS[t.repeat]}</span>`);
   return `<div class="task" data-kind="task" data-id="${t.id}" data-drag data-swipe="both">
-    <div class="swipe-bg"><span class="sb-right">${I.arrow}${laterLabel(t)}</span><span class="sb-left">${I.trash}Löschen</span></div>
+    <div class="swipe-bg"><span class="sb-right">${I.arrow}${laterLabel(t)}</span></div>
+    <div class="swipe-actions" data-w="150">
+      <button class="sa-details" data-act="details" data-id="${t.id}">${I.info}Details</button>
+      <button class="sa-delete" data-act="swipeDelete" data-id="${t.id}">${I.trash}Löschen</button>
+    </div>
     <div class="swipe-inner">
       <button class="check"${checkStyle(t)} data-act="check" data-id="${t.id}" aria-label="Abhaken"></button>
       <div class="body">
@@ -109,7 +113,7 @@ function doneSection() {
   const collapsed = !!state.collapsed.done;
   return `<section class="day done-sec${collapsed ? ' collapsed' : ''}">
     <div class="day-head" data-act="toggleDay" data-key="done">
-      <span class="chev">${I.chev}</span><h2>Erledigt</h2><span class="sub">zum Zurückholen antippen</span><span class="count">${done.length}</span>
+      <span class="chev">${I.chev}</span><h2>Erledigt</h2><span class="count">${done.length}</span>
     </div>
     <div class="rows">${done.map(doneRow).join('')}</div>
   </section>`;
@@ -118,11 +122,10 @@ function doneSection() {
 const openCount = () => state.tasks.filter((t) => !t.done && visible(t)).length;
 
 function view() {
-  const named = COLORS.filter((c) => state.areas[c.id]);
-  const chips = named.length
+  const chips = state.cats.length
     ? `<div class="chips">
         <button class="chip${state.filter ? '' : ' on'}" data-act="filter" data-c="">Alle</button>
-        ${named.map((c) => `<button class="chip${state.filter === c.id ? ' on' : ''}" data-act="filter" data-c="${c.id}" style="--c:${c.hex}"><i></i>${esc(state.areas[c.id])}</button>`).join('')}
+        ${state.cats.map((c) => `<button class="chip${state.filter === c.id ? ' on' : ''}" data-act="filter" data-c="${c.id}" style="--c:${c.hex}"><i></i>${esc(c.name)}</button>`).join('')}
       </div>`
     : '';
   return `
@@ -353,6 +356,7 @@ defineActions({
     applySearch();
   },
   details: (el) => openDetails(el.dataset.id),
+  swipeDelete: (el) => handlers.swipe.task(el.dataset.id, 'left'),
 });
 
 // ---- Gesten ----
@@ -395,7 +399,6 @@ handlers.swipe.done = (id) => {
   });
 };
 
-handlers.longTap.task = (id) => openDetails(id);
 
 // ---- Details (Bottom-Sheet) ----
 
@@ -413,10 +416,10 @@ function detailsHtml() {
     <div class="group">
       <textarea class="sheet-text" rows="1" data-input="sheetText" placeholder="Aufgabe">${esc(t.text)}</textarea>
     </div>
-    <h3>Bereich</h3>
+    <h3 class="with-link">Bereich<a href="#/einstellungen">Bearbeiten</a></h3>
     <div class="swatches">
       <button class="swatch none${t.color ? '' : ' on'}" data-act="sheetColor" data-c="" aria-label="Keiner"></button>
-      ${COLORS.map((c) => `<button class="swatch${t.color === c.id ? ' on' : ''}" data-act="sheetColor" data-c="${c.id}" style="--c:${c.hex}"><i></i><span>${esc(state.areas[c.id] || '')}</span></button>`).join('')}
+      ${state.cats.map((c) => `<button class="swatch${t.color === c.id ? ' on' : ''}" data-act="sheetColor" data-c="${c.id}" style="--c:${c.hex}"><i></i><span>${esc(c.name)}</span></button>`).join('')}
     </div>
     <h3>Tag</h3>
     <div class="seg">
@@ -435,6 +438,7 @@ function detailsHtml() {
 }
 
 function openDetails(id) {
+  closeOpenRow();
   document.activeElement?.blur();
   sheetId = id;
   openSheet(detailsHtml);
